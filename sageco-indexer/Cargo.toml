@@ -1,0 +1,17 @@
+[package]
+name = "sageco-indexer"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+base64.workspace = true
+blake3.workspace = true
+clap.workspace = true
+getrandom.workspace = true
+aws-lc-rs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+url.workspace = true

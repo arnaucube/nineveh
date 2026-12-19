@@ -1,0 +1,11 @@
+/target/
+/config.toml
+/node/
+/downloads/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite-journal
+/sageco-peer/ui/.svelte-kit/
+/sageco-peer/ui/build/
+/sageco-peer/ui/node_modules/
