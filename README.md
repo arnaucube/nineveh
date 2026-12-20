@@ -1,67 +1,74 @@
-# Sageco
+# Nineveh
 
-*Sageco, from esperanto, wisdom.*
+*Nineveh takes its name from the ancient city where a fire is believed to have baked the clay tablets of the [Library of Ashurbanipal](https://en.wikipedia.org/wiki/Library_of_Ashurbanipal), preserving their knowledge through the city’s destruction.*
 
-Sageco is a peer-to-peer network for finding, sharing, and downloading books, papers, and other archived documents with your friends. Independent indexers make published files searchable, and peers transfer the files directly. The browser UI supports PDF, DjVu, EPUB, and MOBI by default.
+Nineveh is a local Soulseek client for books, papers, and other documents. It connects directly to the existing Soulseek network using the Rust [`soulseek-client`](https://docs.rs/soulseek-client/) library. Its SvelteKit interface searches for, shares, and downloads PDF, DjVu (`.djvu` and `.djv`), EPUB, MOBI, plain text, Markdown (`.md`), and LaTeX (`.tex`) files.
 
-## Run the peer
+## Run locally
 
-Run the peer on your computer, or leave it running on a home server so friends can download the files you publish even when your personal computer is off. For direct downloads, friends need to be able to reach the peer’s transfer port over the internet.
-
-You’ll need Rust and Cargo, a C build toolchain, and the SQLite and OpenSSL development libraries. Building the peer UI also requires Node.js and npm.
-
-If you use Nix, run `nix-shell` from the repository root before building the peer or indexer. The [shell configuration](shell.nix) provides GCC, SQLite, OpenSSL, and `pkg-config`.
-
-Build the UI and start the peer.
+Install Rust 1.95 or newer and Node.js 24.12+ (24.x) with npm. From the repository root, run:
 
 ```sh
-npm --prefix sageco-peer/ui ci
-npm --prefix sageco-peer/ui run build
-cargo run --locked -p sageco-peer
+(cd ui && npm ci && npm run build) && cargo run --locked
 ```
 
-Open the [local peer UI](http://127.0.0.1:57631). Add the indexer under **Settings** or use the config file below.
+Open [http://127.0.0.1:57641](http://127.0.0.1:57641) and sign in with your Soulseek account.
 
-### Example peer config
+The launch command uses the UI from this checkout. If you run a standalone binary, pass the absolute path to the full build directory with `./nineveh --ui-dir /path/to/build`. That directory must contain `index.html`.
 
-Save this as `config.toml` in the directory you run `cargo run` or the `sageco` binary from. The peer creates a default file there on first run if it’s missing. Use `--config /path/to/config.toml` to select another file, including an existing config you want to keep using with its peer data.
+### Command-line options
 
-```toml
-indexes = ["https://index.example.org"]
-share_dirs = ["/path/to/books"]
-download_dir = "downloads"
+```
+Usage: nineveh [OPTIONS]
+
+Options:
+  -l, --log-level <LOG_LEVEL>      Minimum severity for stderr logs [default: info] [possible values: off, error, warn, info, debug, trace]
+  -b, --bind <BIND>                IPv4 address for the browser UI [default: 127.0.0.1]
+  -p, --port <PORT>                Port of the browser UI [default: 57641]
+  -P, --peer-port <PEER_PORT>      Port for incoming Soulseek connections. Use 0 to disable the listener [default: 50301]
+  -s, --share <DIRECTORY>          Document folder to publish. Repeat to add more folders
+  -d, --downloads <DOWNLOADS>      [default: downloads]
+  -u, --ui-dir <UI_DIR>            Prebuilt SvelteKit site. Defaults to ui/build in the working or build-time project directory
+  -S, --server <SERVER>            [default: server.slsknet.org]
+  -R, --server-port <SERVER_PORT>  [default: 2271]
+  -h, --help                       Print help
 ```
 
-Replace the index URL and `/path/to/books` with your own values. Relative paths like `downloads` resolve from the config file’s directory. To serve files directly, configure `transfer_listen` and a publicly reachable `transfer_advertise` address. [Peer configuration guide](sageco-peer/API.md#build-and-run)
+Use **Search** for a network-wide search. Fill in a friend’s username to search their shares only, or choose **Browse friend** to list their shared documents. Use **Transfers** to check uploads and downloads.
 
-## Run a public indexer behind NGINX
+Repeat `--share` to add folders. Only supported document types from those folders are visible to other Soulseek users while you’re connected. Expand folders in **Shares** to see their documents, and use **Rescan folders** after adding or removing files. If you omit `--downloads`, Nineveh saves files to `./downloads`.
 
-The indexer build requires Rust and Cargo, a C build toolchain, and the SQLite development libraries. On Ubuntu, Debian, and their derivatives, install the SQLite development package in the environment where you run Cargo.
+Search and friend browsing load 25 results per page. Select a search or **Browse friend** entry in **Search history** to revisit its pages. Nineveh keeps those result snapshots in `.nineveh-searches/` in its working directory and stores the list of searches in your browser. Matching results are marked **Downloaded** while a copy remains in the downloads folder. **Download again** saves a separate copy. **Transfers** shows completed downloads and uploads, including who received an upload and when it finished.
+
+Click a filename in **Shares**, a downloaded result in **Search**, or an available file in **Transfers** to open a new tab. PDFs open inline. Plain text, Markdown, and LaTeX open as source text. For DjVu, EPUB, and MOBI, the tab offers a download for use in a document reader.
+
+The browser UI listens on `127.0.0.1:57641` by default. For incoming Soulseek connections, forward **TCP 50301** on your router to TCP 50301 on the machine running Nineveh. If you already forward the old default, TCP 57642, update the rule or start Nineveh with `--peer-port 57642`. Use `--port` to change the browser UI port.
+
+To use Nineveh from another device on your home network, start it with:
 
 ```sh
-sudo apt-get update
-sudo apt-get install libsqlite3-dev
+cargo run --locked -- --bind 0.0.0.0
 ```
 
-Run the indexer on the same host as NGINX. NGINX handles public HTTPS and forwards requests to the indexer over HTTP on loopback.
+Open `http://<server-lan-ip>:57641` from the other device. The UI uses plain HTTP and has no separate access control, so keep its port on a trusted network.
+
+For unattended sign-in at launch, supply `SOULSEEK_USERNAME` and `SOULSEEK_PASSWORD` as environment variables. Nineveh does not write those credentials to disk. Run `cargo run --locked -- --help` for the full list of options.
 
 ```sh
-cargo run --locked -p sageco-indexer -- \
-  --listen 127.0.0.1:57632 \
-  --database ./sageco-index.sqlite \
-  --origin https://index.example.org
+SOULSEEK_USERNAME="your_soulseek_username" SOULSEEK_PASSWORD="your_soulseek_password" cargo run --locked -- --share /path/to/documents
 ```
 
-Replace `index.example.org` with your public hostname and add this location to its NGINX HTTPS virtual host. [NGINX proxy directives](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+Nineveh logs connection activity, searches, browsing, and transfers to stderr. Use `cargo run --locked -- --log-level debug` for more detail. Available levels are `off`, `error`, `warn`, `info`, `debug`, and `trace`.
 
-```nginx
-location / {
-    proxy_pass http://127.0.0.1:57632;
-}
+## Verify
+
+```sh
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
 ```
 
-Check the public endpoint with `curl --fail https://index.example.org/health`. Publishing and search work through NGINX, and direct downloads work when the publisher advertises a reachable transfer address. The indexer uses the socket IP for callbacks and rate limiting. With this setup it sees NGINX’s loopback IP, so callback requests are rejected and proxied requests share one rate limit.
+With the UI and Rust binary built, you can test search, browsing, and transfers using two local clients and a [Soulfind test server](https://github.com/soulfind-dev/soulfind).
 
-## Tests and documentation
-
-Run the Rust tests with `cargo test --locked`. For more detail, see the [network specification](spec.md), [client specification](client-spec.md), and [indexer API](sageco-indexer/API.md).
+```sh
+python3 tests/end_to_end.py --soulfind /path/to/soulfind
+```

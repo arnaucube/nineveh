@@ -1,10 +1,10 @@
 {
-  "name": "sageco-peer-ui",
+  "name": "nineveh-ui",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "node --test"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "3.0.10",
